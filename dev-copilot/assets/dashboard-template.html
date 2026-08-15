@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dev Copilot — {{TICKET_SUMMARY}}</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+  :root {
+    --bg-primary: #0a0a0f;
+    --bg-secondary: #12121a;
+    --bg-card: #1a1a25;
+    --bg-card-hover: #22222f;
+    --bg-elevated: #252535;
+    --border: #2a2a3a;
+    --border-active: #4a4a6a;
+    --text-primary: #e8e8f0;
+    --text-secondary: #8888a0;
+    --text-muted: #555570;
+    --accent-green: #00d4aa;
+    --accent-green-dim: #00d4aa22;
+    --accent-blue: #4488ff;
+    --accent-blue-dim: #4488ff22;
+    --accent-purple: #8855ff;
+    --accent-purple-dim: #8855ff22;
+    --accent-orange: #ff8844;
+    --accent-orange-dim: #ff884422;
+    --accent-red: #ff4466;
+    --accent-red-dim: #ff446622;
+    --accent-yellow: #ffcc00;
+    --accent-yellow-dim: #ffcc0022;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.3);
+    --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Ambient background glow */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -200px; left: -200px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, var(--accent-purple-dim), transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    bottom: -200px; right: -200px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, var(--accent-green-dim), transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app { position: relative; z-index: 1; }
+
+  /* HEADER */
+  .header {
+    padding: 24px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    backdrop-filter: blur(20px);
+    background: rgba(10, 10, 15, 0.8);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .header-left { display: flex; align-items: center; gap: 16px; }
+
+  .logo {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent-purple), var(--accent-green));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 18px; color: white;
+  }
+
+  .header-title {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+
+  .header-title span { color: var(--text-muted); font-weight: 500; }
+
+  .header-right { display: flex; align-items: center; gap: 12px; }
+
+  .header-badge {
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .badge-active { background: var(--accent-green-dim); color: var(--accent-green); border: 1px solid var(--accent-green); }
+  .badge-paused { background: var(--accent-yellow-dim); color: var(--accent-yellow); border: 1px solid var(--accent-yellow); }
+  .badge-complete { background: var(--accent-blue-dim); color: var(--accent-blue); border: 1px solid var(--accent-blue); }
+
+  .btn {
+    padding: 8px 18px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { border-color: var(--accent-purple); background: var(--bg-card-hover); }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent-purple), var(--accent-blue));
+    border: none; color: white;
+  }
+  .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+
+  /* MAIN LAYOUT */
+  .main { padding: 24px 32px; display: grid; grid-template-columns: 1fr 340px; gap: 24px; }
+
+  @media (max-width: 1100px) { .main { grid-template-columns: 1fr; } }
+
+  /* PHASE PIPELINE */
+  .pipeline {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    padding: 20px 24px;
+    background: var(--bg-secondary);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    margin-bottom: 0;
+    overflow-x: auto;
+  }
+
+  .phase-node {
+    flex: 1;
+    min-width: 140px;
+    text-align: center;
+    position: relative;
+    padding: 12px 8px;
+    cursor: pointer;
+    transition: var(--transition);
+  }
+  .phase-node:hover { transform: translateY(-2px); }
+
+  .phase-icon {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 8px;
+    font-size: 18px;
+    border: 2px solid var(--border);
+    background: var(--bg-card);
+    transition: var(--transition);
+  }
+
+  .phase-node.completed .phase-icon { border-color: var(--accent-green); background: var(--accent-green-dim); }
+  .phase-node.active .phase-icon {
+    border-color: var(--accent-blue);
+    background: var(--accent-blue-dim);
+    box-shadow: 0 0 20px var(--accent-blue-dim);
+    animation: pulse 2s infinite;
+  }
+  .phase-node.skipped .phase-icon { border-color: var(--text-muted); opacity: 0.4; }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 20px var(--accent-blue-dim); }
+    50% { box-shadow: 0 0 30px rgba(68, 136, 255, 0.3); }
+  }
+
+  .phase-label { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+  .phase-node.active .phase-label { color: var(--accent-blue); }
+  .phase-node.completed .phase-label { color: var(--accent-green); }
+
+  .phase-sublabel { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  .phase-connector {
+    flex: 0 0 40px;
+    height: 2px;
+    background: var(--border);
+    position: relative;
+  }
+  .phase-connector.completed { background: var(--accent-green); }
+  .phase-connector.active {
+    background: linear-gradient(90deg, var(--accent-green), var(--accent-blue));
+  }
+
+  /* CONTENT AREA */
+  .content-left { display: flex; flex-direction: column; gap: 24px; }
+
+  /* CARD STYLES */
+  .card {
+    background: var(--bg-secondary);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    transition: var(--transition);
+  }
+  .card:hover { border-color: var(--border-active); }
+
+  .card-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .card-header h3 {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .card-body { padding: 20px; }
+
+  /* TOKEN TRACKER */
+  .token-overview {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .token-stat {
+    text-align: center;
+    padding: 16px;
+    background: var(--bg-card);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+  }
+  .token-stat-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+  }
+  .token-stat-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+  }
+
+  .token-stat.spent .token-stat-value { color: var(--accent-orange); }
+  .token-stat.remaining .token-stat-value { color: var(--accent-green); }
+  .token-stat.estimated .token-stat-value { color: var(--accent-blue); }
+
+  /* PHASE BREAKDOWN BARS */
+  .phase-bar-group { margin-bottom: 14px; }
+
+  .phase-bar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .phase-bar-name { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+  .phase-bar-tokens {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .phase-bar-track {
+    height: 8px;
+    background: var(--bg-card);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .phase-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.5s ease;
+    position: relative;
+  }
+  .phase-bar-fill.analysis { background: linear-gradient(90deg, var(--accent-purple), #aa66ff); }
+  .phase-bar-fill.architecture { background: linear-gradient(90deg, var(--accent-blue), #66aaff); }
+  .phase-bar-fill.ui-design { background: linear-gradient(90deg, var(--accent-green), #44eebb); }
+  .phase-bar-fill.implementation { background: linear-gradient(90deg, var(--accent-orange), #ffaa66); }
+
+  .phase-bar-estimate {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    width: 2px;
+    background: var(--text-muted);
+    opacity: 0.5;
+  }
+
+  /* AGENT TRACKER */
+  .agent-list { display: flex; flex-direction: column; gap: 10px; }
+
+  .agent-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--bg-card);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    transition: var(--transition);
+  }
+  .agent-row:hover { border-color: var(--border-active); }
+
+  .agent-status {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .agent-status.running { background: var(--accent-blue); animation: blink 1.5s infinite; }
+  .agent-status.complete { background: var(--accent-green); }
+  .agent-status.pending { background: var(--text-muted); }
+  .agent-status.error { background: var(--accent-red); }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .agent-info { flex: 1; }
+  .agent-name { font-size: 13px; font-weight: 600; }
+  .agent-task { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  .agent-tokens {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text-secondary);
+    text-align: right;
+  }
+
+  /* SIDEBAR */
+  .sidebar { display: flex; flex-direction: column; gap: 24px; }
+
+  /* FILE TREE */
+  .file-tree { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+  .file-item {
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: var(--transition);
+    color: var(--text-secondary);
+  }
+  .file-item:hover { background: var(--bg-card); color: var(--text-primary); }
+  .file-item .icon { font-size: 14px; }
+  .file-item.folder { color: var(--accent-blue); }
+  .file-item.indent-1 { padding-left: 28px; }
+  .file-item.indent-2 { padding-left: 44px; }
+
+  /* ACTION LOG */
+  .log-list { max-height: 300px; overflow-y: auto; }
+  .log-item {
+    padding: 8px 12px;
+    border-left: 2px solid var(--border);
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .log-item .log-time {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    display: block;
+    margin-bottom: 2px;
+  }
+  .log-item.phase-change { border-left-color: var(--accent-blue); }
+  .log-item.checkpoint { border-left-color: var(--accent-green); }
+  .log-item.warning { border-left-color: var(--accent-yellow); }
+  .log-item.agent-event { border-left-color: var(--accent-purple); }
+
+  /* CONTEXT WINDOW INDICATOR */
+  .context-bar {
+    padding: 16px 20px;
+    background: var(--bg-card);
+    border-radius: var(--radius-sm);
+  }
+
+  .context-label {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+  .context-label span:first-child { color: var(--text-secondary); font-weight: 600; }
+  .context-label span:last-child { font-family: 'JetBrains Mono', monospace; color: var(--text-muted); }
+
+  .context-track {
+    height: 10px;
+    background: var(--bg-primary);
+    border-radius: 5px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .context-fill {
+    height: 100%;
+    border-radius: 5px;
+    transition: width 0.5s ease;
+    background: linear-gradient(90deg, var(--accent-green), var(--accent-blue));
+  }
+  .context-fill.warning { background: linear-gradient(90deg, var(--accent-orange), var(--accent-yellow)); }
+  .context-fill.critical { background: linear-gradient(90deg, var(--accent-red), var(--accent-orange)); }
+
+  .context-threshold {
+    position: absolute;
+    top: 0; height: 100%;
+    width: 2px;
+    background: var(--accent-red);
+    opacity: 0.6;
+    left: 85%;
+  }
+
+  /* QUICK ACTIONS */
+  .quick-actions { display: flex; flex-direction: column; gap: 8px; }
+  .quick-action {
+    padding: 10px 16px;
+    background: var(--bg-card);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: var(--transition);
+    display: flex; align-items: center; gap: 10px;
+    font-family: inherit;
+    text-align: left;
+    width: 100%;
+  }
+  .quick-action:hover {
+    border-color: var(--accent-purple);
+    color: var(--text-primary);
+    background: var(--bg-card-hover);
+    transform: translateX(4px);
+  }
+  .quick-action .qa-icon { font-size: 16px; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--border-active); }
+
+  /* ANIMATIONS */
+  .fade-in {
+    animation: fadeIn 0.4s ease forwards;
+    opacity: 0;
+  }
+  @keyframes fadeIn {
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .fade-in { transform: translateY(8px); }
+  .delay-1 { animation-delay: 0.1s; }
+  .delay-2 { animation-delay: 0.2s; }
+  .delay-3 { animation-delay: 0.3s; }
+  .delay-4 { animation-delay: 0.4s; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- HEADER -->
+  <header class="header">
+    <div class="header-left">
+      <div class="logo">⚡</div>
+      <div class="header-title">
+        Dev Copilot <span>— {{TICKET_ID}} {{TICKET_SUMMARY}}</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <span class="header-badge badge-active" id="statusBadge">● ACTIVE</span>
+      <button class="btn" onclick="saveCheckpoint()">💾 Save Checkpoint</button>
+      <button class="btn btn-primary" onclick="approvePhase()">✓ Approve & Next</button>
+    </div>
+  </header>
+
+  <!-- PHASE PIPELINE -->
+  <div style="padding: 24px 32px 0;">
+    <div class="pipeline fade-in">
+      <div class="phase-node {{PHASE_1_STATE}}" data-phase="analysis">
+        <div class="phase-icon">📋</div>
+        <div class="phase-label">Analysis</div>
+        <div class="phase-sublabel" id="phase1Tokens">—</div>
+      </div>
+      <div class="phase-connector {{CONNECTOR_1_STATE}}"></div>
+      <div class="phase-node {{PHASE_2_STATE}}" data-phase="architecture">
+        <div class="phase-icon">🏗️</div>
+        <div class="phase-label">Architecture</div>
+        <div class="phase-sublabel" id="phase2Tokens">—</div>
+      </div>
+      <div class="phase-connector {{CONNECTOR_2_STATE}}"></div>
+      <div class="phase-node {{PHASE_3_STATE}}" data-phase="ui_design">
+        <div class="phase-icon">🎨</div>
+        <div class="phase-label">UI Design</div>
+        <div class="phase-sublabel" id="phase3Tokens">—</div>
+      </div>
+      <div class="phase-connector {{CONNECTOR_3_STATE}}"></div>
+      <div class="phase-node {{PHASE_4_STATE}}" data-phase="implementation">
+        <div class="phase-icon">🚀</div>
+        <div class="phase-label">Implementation</div>
+        <div class="phase-sublabel" id="phase4Tokens">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="main">
+    <div class="content-left">
+      <!-- TOKEN TRACKER -->
+      <div class="card fade-in delay-1">
+        <div class="card-header">
+          <h3>🪙 Token Budget</h3>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-muted);">
+            Updated: <span id="lastUpdated">—</span>
+          </span>
+        </div>
+        <div class="card-body">
+          <div class="token-overview">
+            <div class="token-stat spent">
+              <div class="token-stat-value" id="tokensSpent">0</div>
+              <div class="token-stat-label">Tokens Spent</div>
+            </div>
+            <div class="token-stat remaining">
+              <div class="token-stat-value" id="tokensRemaining">0</div>
+              <div class="token-stat-label">Est. Remaining</div>
+            </div>
+            <div class="token-stat estimated">
+              <div class="token-stat-value" id="tokensEstimated">0</div>
+              <div class="token-stat-label">Total Budget</div>
+            </div>
+          </div>
+
+          <!-- Phase breakdown bars -->
+          <div id="phaseBreakdown">
+            <div class="phase-bar-group">
+              <div class="phase-bar-header">
+                <span class="phase-bar-name">Analysis</span>
+                <span class="phase-bar-tokens" id="barAnalysis">0 / 0</span>
+              </div>
+              <div class="phase-bar-track">
+                <div class="phase-bar-fill analysis" id="fillAnalysis" style="width: 0%"></div>
+              </div>
+            </div>
+            <div class="phase-bar-group">
+              <div class="phase-bar-header">
+                <span class="phase-bar-name">Architecture</span>
+                <span class="phase-bar-tokens" id="barArchitecture">0 / 0</span>
+              </div>
+              <div class="phase-bar-track">
+                <div class="phase-bar-fill architecture" id="fillArchitecture" style="width: 0%"></div>
+              </div>
+            </div>
+            <div class="phase-bar-group">
+              <div class="phase-bar-header">
+                <span class="phase-bar-name">UI Design</span>
+                <span class="phase-bar-tokens" id="barUiDesign">0 / 0</span>
+              </div>
+              <div class="phase-bar-track">
+                <div class="phase-bar-fill ui-design" id="fillUiDesign" style="width: 0%"></div>
+              </div>
+            </div>
+            <div class="phase-bar-group">
+              <div class="phase-bar-header">
+                <span class="phase-bar-name">Implementation</span>
+                <span class="phase-bar-tokens" id="barImplementation">0 / 0</span>
+              </div>
+              <div class="phase-bar-track">
+                <div class="phase-bar-fill implementation" id="fillImplementation" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AGENT TRACKER (Phase 4) -->
+      <div class="card fade-in delay-2" id="agentCard">
+        <div class="card-header">
+          <h3>🤖 Agent Status</h3>
+          <span style="font-size: 12px; color: var(--text-muted);">
+            <span id="agentCount">0</span> agents deployed
+          </span>
+        </div>
+        <div class="card-body">
+          <div class="agent-list" id="agentList">
+            <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 13px;">
+              Agents will appear here during Phase 4 — Implementation
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <!-- Context Window -->
+      <div class="card fade-in delay-2">
+        <div class="card-header">
+          <h3>🧠 Context Window</h3>
+        </div>
+        <div class="card-body">
+          <div class="context-bar">
+            <div class="context-label">
+              <span>Usage</span>
+              <span id="contextPercent">0%</span>
+            </div>
+            <div class="context-track">
+              <div class="context-fill" id="contextFill" style="width: 0%"></div>
+              <div class="context-threshold"></div>
+            </div>
+          </div>
+          <div style="margin-top: 12px; font-size: 11px; color: var(--text-muted);">
+            Auto-checkpoint at 85% · Emergency save at 90%
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="card fade-in delay-3">
+        <div class="card-header"><h3>⚡ Actions</h3></div>
+        <div class="card-body">
+          <div class="quick-actions">
+            <button class="quick-action" onclick="saveCheckpoint()">
+              <span class="qa-icon">💾</span> Save Checkpoint
+            </button>
+            <button class="quick-action" onclick="skipPhase()">
+              <span class="qa-icon">⏭️</span> Skip Current Phase
+            </button>
+            <button class="quick-action" onclick="viewFiles()">
+              <span class="qa-icon">📂</span> Open Workspace
+            </button>
+            <button class="quick-action" onclick="exportReport()">
+              <span class="qa-icon">📄</span> Export Report
+            </button>
+            <button class="quick-action" onclick="viewArchitecture()">
+              <span class="qa-icon">🏗️</span> View Architecture
+            </button>
+            <button class="quick-action" onclick="viewDesigns()">
+              <span class="qa-icon">🎨</span> View UI Designs
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- File Tree -->
+      <div class="card fade-in delay-3">
+        <div class="card-header"><h3>📁 Workspace</h3></div>
+        <div class="card-body">
+          <div class="file-tree" id="fileTree">
+            <div class="file-item folder">📂 {{TICKET_SLUG}}</div>
+            <div class="file-item indent-1">📄 session.json</div>
+            <div class="file-item indent-1">📊 dashboard.html</div>
+            <div class="file-item folder indent-1">📂 analysis</div>
+            <div class="file-item indent-2">📝 analysis-report.md</div>
+            <div class="file-item folder indent-1">📂 architecture</div>
+            <div class="file-item indent-2">📝 architecture.md</div>
+            <div class="file-item indent-2">🌐 architecture.html</div>
+            <div class="file-item indent-2">📝 implementation-plan.md</div>
+            <div class="file-item folder indent-1">📂 ui-designs</div>
+            <div class="file-item folder indent-1">📂 implementation</div>
+            <div class="file-item folder indent-1">📂 checkpoints</div>
+            <div class="file-item folder indent-1">📂 logs</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Activity Log -->
+      <div class="card fade-in delay-4">
+        <div class="card-header"><h3>📜 Activity Log</h3></div>
+        <div class="card-body">
+          <div class="log-list" id="activityLog">
+            <div class="log-item phase-change">
+              <span class="log-time">{{CREATED_AT}}</span>
+              Session initialized
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Dev Copilot Dashboard — Runtime State Manager
+  const SESSION_DATA = {{SESSION_JSON}};
+
+  function formatTokens(n) {
+    if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+    if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+    return n.toString();
+  }
+
+  function updateDashboard(session) {
+    const usage = session.token_usage || {};
+    const estimates = session.token_estimates || {};
+
+    const spent = usage.total || 0;
+    const estimated = estimates.total || 0;
+    const remaining = Math.max(0, estimated - spent);
+
+    document.getElementById('tokensSpent').textContent = formatTokens(spent);
+    document.getElementById('tokensRemaining').textContent = formatTokens(remaining);
+    document.getElementById('tokensEstimated').textContent = formatTokens(estimated);
+    document.getElementById('lastUpdated').textContent = new Date().toLocaleTimeString();
+
+    // Update status badge
+    const badge = document.getElementById('statusBadge');
+    if (session.current_phase === 'complete') {
+      badge.className = 'header-badge badge-complete';
+      badge.textContent = '✓ COMPLETE';
+    }
+  }
+
+  function addLog(message, type = '') {
+    const log = document.getElementById('activityLog');
+    const item = document.createElement('div');
+    item.className = `log-item ${type}`;
+    item.innerHTML = `<span class="log-time">${new Date().toLocaleTimeString()}</span>${message}`;
+    log.prepend(item);
+  }
+
+  function saveCheckpoint() { addLog('Checkpoint saved manually', 'checkpoint'); }
+  function approvePhase() { addLog('Phase approved — advancing to next', 'phase-change'); }
+  function skipPhase() { addLog('Phase skipped by user', 'warning'); }
+  function viewFiles() { addLog('Opening workspace folder...', ''); }
+  function exportReport() { addLog('Exporting completion report...', ''); }
+  function viewArchitecture() { addLog('Opening architecture diagram...', ''); }
+  function viewDesigns() { addLog('Opening UI design variants...', ''); }
+
+  function updateContextWindow(percent) {
+    const fill = document.getElementById('contextFill');
+    const label = document.getElementById('contextPercent');
+    fill.style.width = percent + '%';
+    label.textContent = percent + '%';
+
+    fill.className = 'context-fill';
+    if (percent >= 90) fill.classList.add('critical');
+    else if (percent >= 85) fill.classList.add('warning');
+  }
+
+  // Initialize
+  updateDashboard(SESSION_DATA);
+  updateContextWindow({{CONTEXT_PERCENT}});
+</script>
+</body>
+</html>

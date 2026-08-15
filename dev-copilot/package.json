@@ -1,0 +1,27 @@
+{
+  "name": "dev-copilot",
+  "version": "1.0.0",
+  "description": "AI-powered SDLC agent for Claude Code — transforms tickets into fully implemented, tested, and documented code",
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "init-workspace": "node scripts/init-workspace.sh",
+    "checkpoint-save": "node scripts/checkpoint-manager.js save",
+    "checkpoint-restore": "node scripts/checkpoint-manager.js restore",
+    "session-list": "node scripts/session-history.js list",
+    "session-stats": "node scripts/session-history.js stats",
+    "dashboard-generate": "node scripts/generate-dashboard.js"
+  },
+  "keywords": [
+    "claude",
+    "copilot",
+    "sdlc",
+    "ticket",
+    "implementation",
+    "jira"
+  ],
+  "author": "Anthropic",
+  "license": "MIT"
+}
